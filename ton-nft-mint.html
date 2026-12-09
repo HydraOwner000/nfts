@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TON NFT Mint</title>
+<script src="https://unpkg.com/@tonconnect/ui@latest/dist/tonconnect-ui.min.js"></script>
+<script src="https://unpkg.com/tonweb@latest/dist/tonweb.js"></script>
+<style>
+  :root {
+    --bg: #0e1116; --card: #171c24; --card-2: #1f2630; --border: #2a3340;
+    --text: #e8edf3; --muted: #8b97a7; --accent: #2aa5ff; --accent-2: #0a84e0;
+    --ok: #3ddc97; --err: #ff6b6b; --warn: #ffb84d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+  body { min-height: 100vh; padding: 16px; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 8px 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+  .card > label:first-child { margin-top: 0; }
+  input, textarea {
+    width: 100%; background: var(--card-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px; font-size: 16px; font-family: inherit; outline: none;
+  }
+  input:focus, textarea:focus { border-color: var(--accent); }
+  textarea { min-height: 84px; resize: vertical; }
+  .btn {
+    width: 100%; border: 0; border-radius: 12px; padding: 14px;
+    font-size: 16px; font-weight: 600; cursor: pointer; color: #fff;
+    background: var(--accent); margin-top: 4px;
+  }
+  .btn:active { background: var(--accent-2); }
+  .btn.secondary { background: var(--card-2); border: 1px solid var(--border); color: var(--text); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row .btn { margin-top: 0; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .check input { width: auto; }
+  .status { font-size: 14px; margin: 0 0 10px; word-break: break-all; line-height: 1.5; }
+  .ok { color: var(--ok); } .err { color: var(--err); } .muted { color: var(--muted); } .warn { color: var(--warn); }
+  .preview { display: flex; gap: 10px; margin-top: 12px; }
+  .preview img { width: 50%; aspect-ratio: 1; object-fit: cover; border-radius: 12px;
+    background: var(--card-2); border: 1px solid var(--border); display: none; }
+  pre { background: #0a0d12; border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px; font-size: 12.5px; line-height: 1.45; overflow-x: auto;
+    white-space: pre-wrap; word-break: break-all; margin: 0 0 10px; color: #cfe3ff; }
+  input[type=file] { padding: 10px; font-size: 14px; }
+  .nftcard { border: 1px solid var(--border); border-radius: 16px; overflow: hidden; background: var(--card-2); }
+  .nftimg { position: relative; width: 100%; aspect-ratio: 1; background: #0a0d12; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
+  .nftimg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+  .nftbody { padding: 12px 14px 14px; }
+  .pvname { font-size: 18px; font-weight: 700; word-break: break-word; }
+  .pvdesc { font-size: 14px; line-height: 1.45; margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
+  .pvcol { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; }
+  .pvcol img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; display: none; border: 1px solid var(--border); }
+  .pvname:not(.muted), .pvdesc:not(.muted), #pvCol:not(.muted) { color: var(--text); }
+  a { color: var(--accent); }
+  .hint { color: var(--muted); font-size: 12.5px; line-height: 1.5; margin: 8px 0 0; }
+  .warnbox { border: 1px solid var(--warn); border-radius: 12px; padding: 10px 12px;
+    font-size: 13px; line-height: 1.5; color: var(--warn); margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>TON NFT Mint</h1>
+  <p class="sub">Реальный деплой коллекции и минт NFT (стандарт TEP-62/64)</p>
+
+  <div class="warnbox">
+    Транзакции реальные и тратят настоящие TON. Сначала проверьте всё в Testnet-кошельке
+    (Tonkeeper → Настройки → версия для разработчиков → Testnet).
+  </div>
+
+  <div class="card">
+    <p id="walletStatus" class="status muted">Кошелек не подключен</p>
+    <div class="row">
+      <button id="connectBtn" class="btn">Подключить кошелек</button>
+      <button id="disconnectBtn" class="btn secondary" style="display:none">Отключить</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label for="nftName">Название NFT</label>
+    <input id="nftName" type="text" placeholder="Например: Cool Cat #1" autocomplete="off">
+
+    <label for="nftDesc">Описание</label>
+    <textarea id="nftDesc" placeholder="Расскажите про свой NFT"></textarea>
+
+    <label for="nftFile">Картинка NFT (из галереи)</label>
+    <input id="nftFile" type="file" accept="image/*">
+
+    <label for="colName">Название коллекции</label>
+    <input id="colName" type="text" placeholder="Например: Cool Cats" autocomplete="off">
+
+    <label for="colDesc">Описание коллекции</label>
+    <textarea id="colDesc" placeholder="Расскажите про коллекцию (необязательно)"></textarea>
+
+    <label for="colFile">Обложка коллекции (из галереи)</label>
+    <input id="colFile" type="file" accept="image/*">
+
+  </div>
+
+  <div class="card">
+    <h2>Предпросмотр</h2>
+    <div class="nftcard">
+      <div class="nftimg"><img id="prevNft" alt="NFT"><span id="prevNftEmpty">Картинка NFT</span></div>
+      <div class="nftbody">
+        <div id="pvName" class="pvname muted">Название NFT</div>
+        <div id="pvDesc" class="pvdesc muted">Описание NFT</div>
+        <div class="pvcol">
+          <img id="prevCover" alt="Обложка">
+          <span id="pvCol" class="muted">Название коллекции</span>
+        </div>
+        <div id="pvColDesc" class="pvdesc muted" style="margin-top:6px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Параметры публикации</h2>
+    <label for="royalty">Роялти, %</label>
+    <input id="royalty" type="number" inputmode="decimal" min="0" max="50" step="0.1" value="5">
+
+    <label for="existingCol">Адрес существующей коллекции (необязательно)</label>
+    <input id="existingCol" type="text" placeholder="Пусто = создать новую коллекцию" autocomplete="off">
+    <p class="hint">Если указан адрес коллекции, созданной этой страницей, будет заминчен только новый NFT без деплоя.</p>
+  </div>
+
+  <button id="createBtn" class="btn">Создать NFT</button>
+  <p id="msg" class="status muted" style="margin-top:12px"></p>
+
+  <div id="result" class="card" style="display:none">
+    <h2>Метаданные NFT</h2>
+    <pre id="nftJson"></pre>
+    <h2>Метаданные коллекции</h2>
+    <pre id="colJson"></pre>
+    <h2>Результат</h2>
+    <pre id="info"></pre>
+    <div id="links"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var MANIFEST_URL = 'https://ton-connect.github.io/demo-dapp-with-react-ui/tonconnect-manifest.json';
+  var MESSAGE_TON = '0.02';   // сумма, отправляемая на коллекцию
+  var ITEM_TON = '0.01';     // сумма, передаваемая NFT-предмету
+  var PINATA_URL = 'https://api.pinata.cloud/pinning/pinJSONToIPFS';
+  var IPFS_BASE = 'ipfs://';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var connectBtn = $('connectBtn'), disconnectBtn = $('disconnectBtn'), createBtn = $('createBtn');
+  var walletStatus = $('walletStatus'), msg = $('msg');
+
+  function setMsg(text, type) { msg.textContent = text || ''; msg.className = 'status ' + (type || 'muted'); }
+
+  if (typeof TON_CONNECT_UI === 'undefined' || typeof TonWeb === 'undefined') {
+    setMsg('Не удалось загрузить библиотеки TonConnect UI / TonWeb с unpkg.com. Проверьте интернет.', 'err');
+    createBtn.disabled = true; connectBtn.disabled = true;
+    return;
+  }
+
+  var tonConnectUI = new TON_CONNECT_UI.TonConnectUI({ manifestUrl: MANIFEST_URL });
+  var tonweb = new TonWeb(new TonWeb.HttpProvider('https://toncenter.com/api/v2/jsonRPC'));
+  var NftCollection = TonWeb.token.nft.NftCollection;
+  var NftItem = TonWeb.token.nft.NftItem;
+
+  var PINATA_JWT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySW5mb3JtYXRpb24iOnsiaWQiOiI3NDdiZWMxNi1lMzIyLTQ1N2ItYTg3My05OGZhMzg1YzgyNTgiLCJlbWFpbCI6ImJsZWs5NDIyQGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJwaW5fcG9saWN5Ijp7InJlZ2lvbnMiOlt7ImRlc2lyZWRSZXBsaWNhdGlvbkNvdW50IjoxLCJpZCI6IkZSQTEifSx7ImRlc2lyZWRSZXBsaWNhdGlvbkNvdW50IjoxLCJpZCI6Ik5ZQzEifV0sInZlcnNpb24iOjF9LCJtZmFfZW5hYmxlZCI6ZmFsc2UsInN0YXR1cyI6IkFDVElWRSJ9LCJhdXRoZW50aWNhdGlvblR5cGUiOiJzY29wZWRLZXkiLCJzY29wZWRLZXlLZXkiOiI1ZTJiOWQ4OGVjZGU0MjU3OWQ5OCIsInNjb3BlZEtleVNlY3JldCI6ImNiZGE0ZjNkODJiYzMwNGU2MWI5OThlMDAzNjMzMWM0YWU2ZjcyODA3ODdhNDU2ZDI2NjQzZWUxMzBkZWU5NmYiLCJleHAiOjE4MjgzNzIxMjd9.VulgFIRPW6IulWb6_s4fR9s4LQ-_FXn0_KD--x2udYE';
+  var PINATA_FILE_URL = 'https://api.pinata.cloud/pinning/pinFileToIPFS';
+
+  function isTestnet() {
+    var acc = tonConnectUI.account;
+    return !!(acc && String(acc.chain) === '-3');
+  }
+
+  function updateWalletUI(wallet) {
+    if (wallet && tonConnectUI.account) {
+      var addr = new TonWeb.utils.Address(tonConnectUI.account.address).toString(true, true, true, isTestnet());
+      walletStatus.innerHTML = '';
+      var t = document.createElement('span');
+      t.textContent = 'Подключено (' + (isTestnet() ? 'TESTNET' : 'MAINNET') + '): ' + addr.slice(0, 6) + '…' + addr.slice(-6);
+      t.className = isTestnet() ? 'warn' : 'ok';
+      walletStatus.appendChild(t);
+      connectBtn.style.display = 'none';
+      disconnectBtn.style.display = 'block';
+    } else {
+      walletStatus.textContent = 'Кошелек не подключен';
+      walletStatus.className = 'status muted';
+      connectBtn.style.display = 'block';
+      disconnectBtn.style.display = 'none';
+    }
+  }
+  tonConnectUI.onStatusChange(updateWalletUI);
+
+  connectBtn.addEventListener('click', function () {
+    try {
+      if (typeof tonConnectUI.openSingleWalletModal === 'function') tonConnectUI.openSingleWalletModal('tonkeeper');
+      else tonConnectUI.openModal();
+    } catch (e) { tonConnectUI.openModal(); }
+  });
+  disconnectBtn.addEventListener('click', function () { tonConnectUI.disconnect(); });
+
+  function setPreview(fileId, imgId, emptyId) {
+    var file = $(fileId), img = $(imgId), empty = emptyId ? $(emptyId) : null;
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0];
+      if (f) {
+        img.src = URL.createObjectURL(f); img.style.display = 'block';
+        if (empty) empty.style.display = 'none';
+      } else {
+        img.removeAttribute('src'); img.style.display = 'none';
+        if (empty) empty.style.display = '';
+      }
+    });
+  }
+  setPreview('nftFile', 'prevNft', 'prevNftEmpty');
+  setPreview('colFile', 'prevCover');
+
+  function bindText(inputId, outId, placeholder) {
+    var inp = $(inputId), out = $(outId);
+    function upd() {
+      var v = inp.value.trim();
+      out.textContent = v || placeholder;
+      out.classList.toggle('muted', !v);
+    }
+    inp.addEventListener('input', upd); upd();
+  }
+  bindText('nftName', 'pvName', 'Название NFT');
+  bindText('nftDesc', 'pvDesc', 'Описание NFT');
+  bindText('colName', 'pvCol', 'Название коллекции');
+  bindText('colDesc', 'pvColDesc', '');
+
+  function isUrl(v) { return /^(https?|ipfs):\/\/\S+$/i.test(v); }
+
+  function buildMetadata() {
+    var name = $('nftName').value.trim();
+    var description = $('nftDesc').value.trim();
+    var hasNft = !!$('nftFile').files[0];
+    var colName = $('colName').value.trim();
+    var hasCover = !!$('colFile').files[0];
+    var isExisting = !!$('existingCol').value.trim();
+    if (!name) throw new Error('Введите название NFT');
+    if (!description) throw new Error('Введите описание');
+    if (!hasNft) throw new Error('Выберите картинку NFT');
+    if (!colName) throw new Error('Введите название коллекции');
+    if (!hasCover && !isExisting) throw new Error('Выберите обложку коллекции');
+    return {
+      nft: {
+        name: name,
+        description: description,
+        image: 'ipfs://pending',
+        collection: { name: colName },
+        attributes: [{ trait_type: 'Collection', value: colName }]
+      },
+      collection: { name: colName, description: $('colDesc').value.trim() || 'Коллекция «' + colName + '»', image: 'ipfs://pending', cover_image: 'ipfs://pending' }
+    };
+  }
+
+  async function pinFile(jwt, file) {
+    var fd = new FormData();
+    fd.append('file', file, file.name);
+    fd.append('pinataMetadata', JSON.stringify({ name: file.name }));
+    var res = await fetch(PINATA_FILE_URL, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + jwt },
+      body: fd
+    });
+    if (!res.ok) {
+      var t = '';
+      try { t = await res.text(); } catch (e) {}
+      throw new Error('Pinata ' + res.status + ': ' + t.slice(0, 200));
+    }
+    var data = await res.json();
+    if (!data.IpfsHash) throw new Error('Pinata не вернул CID');
+    return data.IpfsHash;
+  }
+
+  async function pinJson(jwt, obj, title) {
+    var res = await fetch(PINATA_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + jwt },
+      body: JSON.stringify({ pinataContent: obj, pinataMetadata: { name: title } })
+    });
+    if (!res.ok) {
+      var t = '';
+      try { t = await res.text(); } catch (e) {}
+      throw new Error('Pinata ' + res.status + ': ' + t.slice(0, 200));
+    }
+    var data = await res.json();
+    if (!data.IpfsHash) throw new Error('Pinata не вернул CID');
+    return data.IpfsHash;
+  }
+
+  function toBase64(cell) {
+    return cell.toBoc(false).then(function (bytes) { return TonWeb.utils.bytesToBase64(bytes); });
+  }
+
+  function addLink(container, href, text) {
+    var p = document.createElement('p');
+    p.className = 'status';
+    var a = document.createElement('a');
+    a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = text;
+    p.appendChild(a); container.appendChild(p);
+  }
+
+  createBtn.addEventListener('click', async function () {
+    if (!tonConnectUI.connected || !tonConnectUI.account) {
+      setMsg('Сначала подключите кошелек', 'err');
+      connectBtn.click();
+      return;
+    }
+
+    var meta, jwt = PINATA_JWT;
+    try {
+      meta = buildMetadata();
+      var roy = parseFloat($('royalty').value);
+      if (isNaN(roy) || roy < 0 || roy > 50) throw new Error('Роялти должно быть от 0 до 50 %');
+    } catch (e) { setMsg(e.message, 'err'); return; }
+
+    createBtn.disabled = true;
+    try {
+      var nf = $('nftFile').files[0], cf = $('colFile').files[0];
+      if (nf) { setMsg('Загрузка картинки NFT в IPFS…', 'muted'); meta.nft.image = IPFS_BASE + await pinFile(jwt, nf); }
+      if (cf && !$('existingCol').value.trim()) { setMsg('Загрузка обложки коллекции в IPFS…', 'muted'); var cc = IPFS_BASE + await pinFile(jwt, cf); meta.collection.image = cc; meta.collection.cover_image = cc; }
+    } catch (e) {
+      setMsg('Ошибка загрузки картинки: ' + (e.message || e), 'err');
+      createBtn.disabled = false;
+      return;
+    }
+    createBtn.disabled = false;
+
+    var nftStr = JSON.stringify(meta.nft, null, 2);
+    var colStr = JSON.stringify(meta.collection, null, 2);
+    $('nftJson').textContent = nftStr;
+    $('colJson').textContent = colStr;
+    $('info').textContent = '';
+    $('links').innerHTML = '';
+    $('result').style.display = 'block';
+    console.log('NFT metadata:', nftStr);
+    console.log('Collection metadata:', colStr);
+
+    createBtn.disabled = true;
+    try {
+      var test = isTestnet();
+      var owner = new TonWeb.utils.Address(tonConnectUI.account.address);
+      var existing = $('existingCol').value.trim();
+      var royalty = parseFloat($('royalty').value) / 100;
+
+      setMsg('Загрузка метаданных NFT в IPFS…', 'muted');
+      var itemCid = await pinJson(jwt, meta.nft, 'nft-' + meta.nft.name);
+      var tx, collectionAddr, info = 'NFT metadata: ipfs://' + itemCid + '\n';
+
+      if (existing) {
+        // Минт в существующую коллекцию
+        setMsg('Чтение данных коллекции…', 'muted');
+        var colAddr = new TonWeb.utils.Address(existing);
+        var col = new NftCollection(tonweb.provider, { address: colAddr });
+        var data = await col.getCollectionData();
+        var index = data.nextItemIndex.toNumber();
+        if (data.ownerAddress && data.ownerAddress.toString(false) !== owner.toString(false)) {
+          throw new Error('Подключенный кошелек не является владельцем этой коллекции');
+        }
+        var body = col.createMintBody({
+          itemIndex: index,
+          amount: TonWeb.utils.toNano(ITEM_TON),
+          itemOwnerAddress: owner,
+          itemContentUri: itemCid
+        });
+        tx = {
+          validUntil: Math.floor(Date.now() / 1000) + 300,
+          messages: [{
+            address: colAddr.toString(true, true, true, test),
+            amount: TonWeb.utils.toNano(MESSAGE_TON).toString(),
+            payload: await toBase64(body)
+          }]
+        };
+        collectionAddr = colAddr.toString(true, true, true, test);
+        info += 'Индекс NFT: ' + index + '\n';
+      } else {
+        // Деплой новой коллекции + минт первого NFT одним сообщением
+        setMsg('Загрузка метаданных коллекции в IPFS…', 'muted');
+        var colCid = await pinJson(jwt, meta.collection, 'collection-' + meta.collection.name);
+        info += 'Collection metadata: ipfs://' + colCid + '\n';
+
+        var collection = new NftCollection(tonweb.provider, {
+          ownerAddress: owner,
+          royalty: royalty,
+          royaltyAddress: owner,
+          collectionContentUri: IPFS_BASE + colCid,
+          nftItemContentBaseUri: IPFS_BASE,
+          nftItemCodeHex: NftItem.codeHex
+        });
+        var init = await collection.createStateInit();
+        var addrObj = await collection.getAddress();
+        var mintBody = collection.createMintBody({
+          itemIndex: 0,
+          amount: TonWeb.utils.toNano(ITEM_TON),
+          itemOwnerAddress: owner,
+          itemContentUri: itemCid
+        });
+        collectionAddr = addrObj.toString(true, true, false, test);
+        tx = {
+          validUntil: Math.floor(Date.now() / 1000) + 300,
+          messages: [{
+            address: collectionAddr,
+            amount: TonWeb.utils.toNano(MESSAGE_TON).toString(),
+            stateInit: await toBase64(init.stateInit),
+            payload: await toBase64(mintBody)
+          }]
+        };
+        info += 'Индекс NFT: 0\n';
+      }
+
+      info += 'Коллекция: ' + meta.collection.name + '\n';
+      info += 'Адрес коллекции: ' + collectionAddr + '\nСеть: ' + (test ? 'testnet' : 'mainnet');
+      $('info').textContent = info;
+      console.log(info);
+
+      setMsg('Подтвердите транзакцию в кошельке…', 'muted');
+      var res = await tonConnectUI.sendTransaction(tx);
+      console.log('BOC:', res.boc);
+
+      setMsg('Транзакция отправлена ✔ Появление NFT в сети занимает до минуты.', 'ok');
+      var host = test ? 'https://testnet.tonviewer.com/' : 'https://tonviewer.com/';
+      addLink($('links'), host + collectionAddr, 'Открыть коллекцию в Tonviewer');
+      if (!test) addLink($('links'), 'https://getgems.io/collection/' + collectionAddr, 'Открыть коллекцию на Getgems');
+    } catch (e) {
+      console.error(e);
+      var text = (e && e.message) ? e.message : String(e);
+      if (/reject|declin|cancel/i.test(text)) text = 'Вы отклонили транзакцию';
+      setMsg('Ошибка: ' + text, 'err');
+    } finally {
+      createBtn.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>
